@@ -16,6 +16,7 @@ SCHOOL_HOST_RE = re.compile(r'^[a-z0-9-]+\.m\.skoleintra\.dk$')
 SECTIONS = (
     ('frp', 'Forside og opslagstavle'),
     ('msg', 'Beskeder'),
+    ('cbk', 'Kontaktbog'),
     ('pln', 'Ugeplaner'),
     ('hwk', 'Lektier'),
     ('doc', 'Dokumenter'),
