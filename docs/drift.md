@@ -11,7 +11,7 @@
 
 ```bash
 fly apps create fskintra-hosted
-fly volumes create data --app fskintra-hosted --region arn --size 1 --snapshot-retention 5
+fly volumes create data --app fskintra-hosted --region fra --size 1 --snapshot-retention 5
 ```
 
 Volumet er krypteret som standard. Tjek med `fly volumes list`.
@@ -117,3 +117,49 @@ curl -s -m 5 http://fskintra-hosted.fly.dev:9090/ || echo "9090 er lukket udefra
 
 Kør desuden securityheaders.com og SSL Labs på domænet. Begge skal give A
 eller bedre.
+
+## 10. Flyt region (ARN → FRA, Fly region-konsolidering 2027)
+
+Fly lukker Stockholm (`arn`). Appen bruger ikke Managed Postgres, så vi flytter
+selv før 1. februar 2027. Kør det efter kl. 22 (uden for `RUN_HOURS`). Appen
+er nede i ca. 10-15 minutter. Se også fly.io/region-consolidation.
+
+```bash
+APP=fskintra-hosted
+fly version update                          # nyeste flyctl
+fly volumes list -a $APP                    # notér ARN-volumets id (vol_ARN)
+fly machine list -a $APP                    # notér maskinens id
+
+# 1. Stop appen. Maskinen slettes, volumet bliver.
+#    (stop alene er ikke nok: auto_start_machines starter den igen ved trafik)
+fly scale count 0 -a $APP
+
+# 2. Snapshot som sikkerhedsnet. Vent til status er "created".
+fly volumes snapshots create vol_ARN -a $APP
+fly volumes snapshots list vol_ARN -a $APP
+
+# 3. Kopiér volumet til Frankfurt (navnet "data" bevares)
+fly volumes fork vol_ARN --region fra -a $APP
+#    Hvis fork på tværs af regioner afvises:
+#    fly volumes create data --region fra --size 1 --snapshot-id <snap-id> --snapshot-retention 5 -a $APP
+fly volumes list -a $APP                    # nu: data i arn + data i fra
+
+# 4. Deploy fra en checkout, hvor fly.toml har primary_region = "fra".
+#    Den nye maskine lander i fra og monterer volumet dér.
+fly deploy --ha=false -a $APP
+
+# 5. Verificér
+fly machine list -a $APP                    # 1 maskine, region fra
+fly ssh console -a $APP -C "ls -la /data"   # app.db m.m. er der
+curl -fsS https://fskintra-hosted.fly.dev/healthz
+fly logs -a $APP                            # ingen fejl; næste kørsel kl. 6
+```
+
+Merge derefter ændringen til `main`. GitHub Actions deployer igen, nu til `fra`.
+
+**Rollback** (før ARN-volumet er slettet): `fly scale count 0`, sæt
+`primary_region = "arn"` og kør `fly deploy --ha=false`. Det, der er skrevet i
+FRA i mellemtiden, går tabt.
+
+**Oprydning** når FRA har kørt fint i en uges tid:
+`fly volumes destroy vol_ARN -a $APP`.

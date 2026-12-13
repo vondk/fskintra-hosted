@@ -3,7 +3,7 @@
 # VIGTIGT: kør med præcis ÉN maskine (volumet hører til én maskine):
 #   fly deploy --ha=false
 app = "fskintra-hosted"
-primary_region = "arn"
+primary_region = "fra"
 kill_signal = "SIGTERM"
 kill_timeout = 30
 
