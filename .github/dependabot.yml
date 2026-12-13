@@ -20,6 +20,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # init/analyze skal køre samme version - ellers fejler analyze-steppet
+    groups:
+      codeql-action:
+        patterns:
+          - github/codeql-action*
   - package-ecosystem: gitsubmodule
     directory: /
     schedule:
