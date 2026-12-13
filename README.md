@@ -18,7 +18,7 @@ moms for en klasse).
 ## Arkitektur
 
 ```
-Fly Machine (arn), non-root
+Fly Machine (fra), non-root
 ├─ gunicorn :8080  offentlig app (Flask, server-renderet, uden JavaScript,
 │                  kan installeres som web app via manifest.webmanifest)
 ├─ :9090           admin, ikke eksponeret, kun via `fly proxy`

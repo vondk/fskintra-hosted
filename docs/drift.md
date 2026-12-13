@@ -11,7 +11,7 @@
 
 ```bash
 fly apps create fskintra-hosted
-fly volumes create data --app fskintra-hosted --region arn --size 1 --snapshot-retention 5
+fly volumes create data --app fskintra-hosted --region fra --size 1 --snapshot-retention 5
 ```
 
 Volumet er krypteret som standard. Tjek med `fly volumes list`.
@@ -117,3 +117,56 @@ curl -s -m 5 http://fskintra-hosted.fly.dev:9090/ || echo "9090 er lukket udefra
 
 Kør desuden securityheaders.com og SSL Labs på domænet. Begge skal give A
 eller bedre.
+
+## 10. Flyt region (ARN → FRA, Fly region-konsolidering 2027)
+
+Fly lukker Stockholm (`arn`). Appen bruger ikke Managed Postgres, så vi flytter
+selv før 1. februar 2027. Kør det efter kl. 22 (uden for `RUN_HOURS`). Appen
+er nede i ca. 10-15 minutter. Se også fly.io/region-consolidation.
+
+Brug **ikke** `fly scale count 0` + `fly deploy`: med et ledigt `data`-volume i
+begge regioner kan deploy vælge det gamle volume i `arn`. Opret i stedet
+maskinen i `fra` eksplicit med `fly machine clone`.
+
+```bash
+APP=fskintra-hosted
+fly version update
+fly machine list -a $APP     # notér maskinens id → M_ARN
+fly volumes list -a $APP     # notér ARN-volumets id → VOL_ARN
+
+# 1. Stop maskinen (så SQLite ikke skrives under kopieringen)
+fly machine stop M_ARN -a $APP
+
+# 2. Snapshot som sikkerhedsnet. Vent til status er "created".
+fly volumes snapshots create VOL_ARN -a $APP
+fly volumes snapshots list VOL_ARN -a $APP
+
+# 3. Kopiér volumet til Frankfurt
+fly machine list -a $APP     # skal stadig være "stopped"
+fly volumes fork VOL_ARN --region fra -a $APP          # → VOL_FRA
+fly machine list -a $APP     # stadig "stopped"? Ellers: stop, slet VOL_FRA, gentag
+#   Hvis fork på tværs af regioner afvises:
+#   fly volumes create data --region fra --size 1 --snapshot-id <snap-id> --snapshot-retention 5 -a $APP
+
+# 4. Ny maskine i fra med samme config og det nye volume
+fly machine clone M_ARN --region fra --attach-volume VOL_FRA:/data -a $APP
+
+# 5. Fjern ARN-maskinen (volumet bliver som backup)
+fly machine destroy M_ARN -a $APP
+
+# 6. Verificér
+fly machine list -a $APP                    # 1 maskine, region fra
+fly ssh console -a $APP -C "ls -la /data"   # app.db m.m. er der
+curl -fsS https://fskintra-hosted.fly.dev/healthz
+fly logs -a $APP
+```
+
+Merge derefter ændringen til `main` (`primary_region = "fra"`). Fremtidige
+deploys opdaterer blot maskinen i `fra`.
+
+**Rollback** (før ARN-volumet er slettet): `fly machine clone <M_FRA> --region arn
+--attach-volume VOL_ARN:/data`, derefter `fly machine destroy <M_FRA>`. Det, der
+er skrevet i FRA i mellemtiden, går tabt.
+
+**Oprydning** når FRA har kørt fint i en uges tid:
+`fly volumes destroy VOL_ARN -a $APP`.
