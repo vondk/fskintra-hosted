@@ -35,7 +35,7 @@ jobs:
       extra-context: |
         Repoet er en offentlig, hostet multi-tenant udgave af fskintra (vendor/fskintra er et git-submodule)
         deployet til Fly.io. Python 3.12, afhængigheder låst med hashes via
-        `uv pip compile --python-version 3.12 --generate-hashes requirements.in -o requirements.txt`.
+        `uv pip compile --python-version 3.12 --generate-hashes requirements.in --output-file requirements.txt`.
         Sikkerhed er central (app/crypto.py, auth.py, security.py): ændringer i krypto-, auth-, mail- eller
         HTTP-biblioteker er breaking ved tvivl. CI (pytest, flake8, bandit, pip-audit, CodeQL) afgør om koden virker.
         Et skift af Python-version (base-image eller lockfile) er altid breaking.
