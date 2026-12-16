@@ -1,0 +1,41 @@
+# Renovate-PR'er vurderes af Claude. Merge sker først når de påkrævede checks
+# (test, docker, analyze) er grønne; derefter dispatches deploy.yml, fordi et
+# merge med GITHUB_TOKEN ikke selv udløser push-workflowet.
+name: Renovate
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/renovate-claude-review.yml
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      checks: read
+      actions: write
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    with:
+      wait-for-checks: true
+      allow-fix: false
+      post-merge-workflow: deploy.yml
+      extra-context: |
+        Repoet er en offentlig, hostet multi-tenant udgave af fskintra (vendor/fskintra er et git-submodule)
+        deployet til Fly.io. Python 3.12, afhængigheder låst med hashes via
+        `uv pip compile --python-version 3.12 --generate-hashes requirements.in -o requirements.txt`.
+        Sikkerhed er central (app/crypto.py, auth.py, security.py): ændringer i krypto-, auth-, mail- eller
+        HTTP-biblioteker er breaking ved tvivl. CI (pytest, flake8, bandit, pip-audit, CodeQL) afgør om koden virker.
+        Et skift af Python-version (base-image eller lockfile) er altid breaking.

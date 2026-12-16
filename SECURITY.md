@@ -22,7 +22,7 @@ repo. Opret ikke et offentligt issue. Du får svar inden for et par dage.
 | AI-cache på tværs af forældre | Nøglen er SHA-256 af hele forespørgslen, så man kun får et svar, hvis man selv har den identiske ugeplan. Barnets navn indgår ikke, og cachen har ingen kobling til en forælder. Proxyen lytter kun på 127.0.0.1 og kræver et engangstoken, der kun gælder under kørslen og kun findes i hukommelsen. fskintra får hverken den fælles eller forælderens egen API-nøgle. Kun hele svar gemmes, i højst 14 dage. |
 | Låst konto hos skolen | Exit-kode 3 (afvist login) giver pause med det samme. Login-tjek er begrænset til 5 i timen. |
 | Admin | Lytter kun på 9090, som ikke er i Fly-proxyens services. Nås via `fly proxy` (WireGuard) og kræver magic link til `ADMIN_EMAIL`. Viser aldrig hemmeligheder. |
-| Supply chain | `--require-hashes`. Base-image låst på digest, actions på SHA. Dependabot, CodeQL, bandit og pip-audit. |
+| Supply chain | `--require-hashes`. Base-image låst på digest, actions på SHA. Renovate (Claude-review), CodeQL, bandit og pip-audit. |
 | Container | Koden ejes af root og kan ikke skrives af appen. Processen kører som `app` med `no_new_privs` og uden capabilities. |
 
 **Kendt begrænsning:** ForældreIntra-kodeord skal kunne dekrypteres for at

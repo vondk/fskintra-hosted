@@ -1,0 +1,50 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Erstatter .github/dependabot.yml. Svarer til vondk/docker//renovate/default (inlinet, da presets i private repos ikke kan læses herfra).",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":disableRateLimiting",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Europe/Copenhagen",
+  "schedule": ["before 9am"],
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "prCreation": "not-pending",
+  "internalChecksFilter": "strict",
+  "internalChecksAsSuccess": true,
+  "automerge": false,
+  "rebaseWhen": "conflicted",
+  "prConcurrentLimit": 15,
+  "labels": ["dependencies"],
+  "git-submodules": { "enabled": true },
+  "pip-compile": {
+    "managerFilePatterns": ["/(^|/)requirements\\.txt$/"]
+  },
+  "packageRules": [
+    {
+      "description": "Major-opdateringer markeres",
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["major"]
+    },
+    {
+      "description": "requirements.txt er en uv-lockfil — opdateres via pip-compile-manageren fra requirements.in",
+      "matchManagers": ["pip_requirements"],
+      "matchFileNames": ["requirements.txt"],
+      "enabled": false
+    },
+    {
+      "description": "Base-image: kun nye digests af python:3.12-slim-bookworm. Python-skift kræver ny lockfil og CI-version — manuelt.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "CodeQL init/analyze skal køre samme version",
+      "matchPackageNames": ["github/codeql-action{/,}**"],
+      "groupName": "codeql-action"
+    }
+  ]
+}
