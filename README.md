@@ -64,7 +64,7 @@ Fly Machine (fra), non-root
   dage og hele kontoen efter 90 (med varsel på mail). Ufærdige tilmeldinger
   slettes efter 7 dage. Se `app/retention.py`.
 * **Supply chain:** Afhængigheder er låst med hashes, og base-image og
-  actions er låst på digest/SHA. Dependabot, CodeQL, bandit og pip-audit
+  actions er låst på digest/SHA. Renovate (Claude-review), CodeQL, bandit og pip-audit
   kører i CI.
 
 Se [SECURITY.md](SECURITY.md) og [docs/drift.md](docs/drift.md).

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Base-image låst på digest - Dependabot foreslår opdateringer
+# Base-image låst på digest - Renovate foreslår opdateringer
 FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
 ENV LC_ALL=da_DK.UTF-8 \
