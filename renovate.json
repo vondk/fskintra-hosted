@@ -8,7 +8,9 @@
     "helpers:pinGitHubActionDigests"
   ],
   "timezone": "Europe/Copenhagen",
-  "schedule": ["before 9am"],
+  "schedule": [
+    "before 9am"
+  ],
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "prCreation": "not-pending",
@@ -17,34 +19,72 @@
   "automerge": false,
   "rebaseWhen": "conflicted",
   "prConcurrentLimit": 15,
-  "labels": ["dependencies"],
-  "git-submodules": { "enabled": true },
+  "labels": [
+    "dependencies"
+  ],
+  "git-submodules": {
+    "enabled": true
+  },
   "pip-compile": {
-    "managerFilePatterns": ["/(^|/)requirements\\.txt$/"]
+    "managerFilePatterns": [
+      "/(^|/)requirements\\.txt$/"
+    ]
   },
   "packageRules": [
     {
       "description": "Major-opdateringer markeres",
-      "matchUpdateTypes": ["major"],
-      "addLabels": ["major"]
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "addLabels": [
+        "major"
+      ]
     },
     {
       "description": "requirements.txt er en uv-lockfil — opdateres via pip-compile-manageren fra requirements.in",
-      "matchManagers": ["pip_requirements"],
-      "matchFileNames": ["requirements.txt"],
+      "matchManagers": [
+        "pip_requirements"
+      ],
+      "matchFileNames": [
+        "requirements.txt"
+      ],
       "enabled": false
     },
     {
       "description": "Base-image: kun nye digests af python:3.12-slim-bookworm. Python-skift kræver ny lockfil og CI-version — manuelt.",
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["python"],
-      "matchUpdateTypes": ["major", "minor"],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Python-version i CI (setup-python) følger base-imaget — skift sker manuelt sammen med lockfilen",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
       "enabled": false
     },
     {
       "description": "CodeQL init/analyze skal køre samme version",
-      "matchPackageNames": ["github/codeql-action{/,}**"],
+      "matchPackageNames": [
+        "github/codeql-action{/,}**"
+      ],
       "groupName": "codeql-action"
     }
-  ]
+  ],
+  "cloneSubmodules": true
 }
