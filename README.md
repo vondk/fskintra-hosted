@@ -84,7 +84,7 @@ Testene kræver en dansk locale (`da_DK.UTF-8`). Afhængighederne opdateres
 med:
 
 ```bash
-uv pip compile --python-version 3.12 --generate-hashes requirements.in --output-file requirements.txt
+uv pip compile --python-version=3.12 --generate-hashes requirements.in --output-file=requirements.txt
 ```
 
 ## Licens
