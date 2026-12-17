@@ -71,7 +71,8 @@ on:
 jobs:
   review:
     if: >-
-      github.event.pull_request.user.login == 'renovate[bot]' &&
+      startsWith(github.event.pull_request.head.ref, 'renovate/') &&
+      endsWith(github.event.pull_request.user.login, '[bot]') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
@@ -131,9 +132,10 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          allowed_bots: "renovate[bot]"
+          # Renovate-bottens navn: renovate[bot] (Mend) eller den selvhostede GitHub App
+          allowed_bots: ${{ github.event.pull_request.user.login }}
           # Renovate er ikke en bruger med write-adgang; uden dette nægtes validerings-kommandoen.
-          # Kun same-repo PR'er fra renovate[bot] når hertil (se job-if), og værktøjerne er allowlistet nedenfor.
+          # Kun same-repo PR'er fra en bot på en renovate/-branch når hertil (se job-if), og værktøjerne er allowlistet nedenfor.
           restrict_untrusted_prs: "false"
           display_report: "false"
           claude_args: >-
@@ -204,6 +206,10 @@ jobs:
           # Gate 1: database-major er altid breaking
           if grep -qx 'db-major' /tmp/labels.txt && [[ "$decision" != "breaking" ]]; then
             gate="Database-major (label db-major) kræver altid manuel godkendelse."; decision=breaking
+          fi
+          # Gate 1a: runtime-skift (Python/Node minor+major) kræver en build på main — aldrig blind auto-merge
+          if grep -qx 'runtime' /tmp/labels.txt && [[ "$decision" != "breaking" ]]; then
+            gate="Runtime-skift (label runtime): native wheels/moduler kan mangle til den nye version, og imaget bygges først efter merge. Merge selv, når du har tjekket at buildet går igennem."; decision=breaking
           fi
 
           # Gate 1b: repos uden fix-tilladelse — forslaget kommer i kommentaren
