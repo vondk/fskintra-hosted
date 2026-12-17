@@ -58,6 +58,11 @@ on:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
+      MERGE_APP_CLIENT_ID:
+        description: "Valgfri: Client ID for Renovate-appen. Med den og nøglen merges der med appens token, så PR'er der rører .github/workflows også kan auto-merges, og push-workflows udløses af merget."
+        required: false
+      MERGE_APP_PRIVATE_KEY:
+        required: false
     outputs:
       decision:
         value: ${{ jobs.review.outputs.decision }}
@@ -90,6 +95,7 @@ jobs:
       changed_files: ${{ steps.ctx.outputs.changed_files }}
     env:
       GH_TOKEN: ${{ github.token }}
+      HAS_MERGE_APP: ${{ secrets.MERGE_APP_CLIENT_ID != '' && secrets.MERGE_APP_PRIVATE_KEY != '' }}
       PR: ${{ github.event.pull_request.number }}
       BASE: ${{ github.event.pull_request.base.ref }}
       HEAD_REF: ${{ github.event.pull_request.head.ref }}
@@ -179,9 +185,21 @@ jobs:
             4. Svar via det strukturerede output. summary på dansk: hvad opdateres, hvad er relevant for setuppet
                og hvorfor du valgte udfaldet. Ved breaking: udfyld manual_steps med konkrete trin.
 
+      # Oprettes først efter Claude-trinnet, så Claude aldrig ser tokenet. Kun dette repo.
+      - name: App-token til merge
+        id: mergetoken
+        if: env.HAS_MERGE_APP == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
       - name: Udfør beslutning
         id: act
         env:
+          MERGE_TOKEN: ${{ steps.mergetoken.outputs.token }}
           OUT: ${{ steps.claude.outputs.structured_output }}
           HEAD_SHA: ${{ steps.ctx.outputs.head_sha }}
           REVIEWER: ${{ inputs.reviewer }}
@@ -286,16 +304,17 @@ jobs:
 
           if [[ "$decision" == "merge" || "$decision" == "fix" ]]; then
             gh pr edit "$PR" --remove-label breaking 2>/dev/null || true
-            if gh pr merge "$PR" "--$MERGE_METHOD" --delete-branch --match-head-commit "$HEAD_SHA"; then
+            # Med app-token kan PR'er der rører .github/workflows merges, og push-workflows udløses af merget selv.
+            if GH_TOKEN="${MERGE_TOKEN:-$GH_TOKEN}" gh pr merge "$PR" "--$MERGE_METHOD" --delete-branch --match-head-commit "$HEAD_SHA"; then
               merged=true
               merge_sha="$(gh pr view "$PR" --json mergeCommit -q .mergeCommit.oid)"
-              if [[ -n "$POST_MERGE_WF" ]]; then
+              if [[ -n "$POST_MERGE_WF" && -z "${MERGE_TOKEN:-}" ]]; then
                 def="$(gh api "repos/$REPO" --jq .default_branch)"
                 gh workflow run "$POST_MERGE_WF" --ref "$def" && echo "Dispatchede $POST_MERGE_WF på $def" \
                   || gate="Merget, men $POST_MERGE_WF kunne ikke startes — kør den manuelt."
               fi
             else
-              gate="Merge fejlede (konflikt eller branch protection)."; decision=breaking
+              gate="Merge fejlede (konflikt, branch protection, eller PR'en rører .github/workflows uden app-token)."; decision=breaking
             fi
           fi
 
