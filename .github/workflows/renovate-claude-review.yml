@@ -48,6 +48,10 @@ on:
         description: "Vent på at alle øvrige checks på PR-headen er grønne før merge (fejl → breaking)"
         type: boolean
         default: false
+      runtime-via-checks:
+        description: "Runtime-skift (label runtime) må auto-merges, når PR'ens checks bygger Docker-imaget og er grønne. Kræver wait-for-checks: true; sæt kun true i repos hvor PR-CI bygger det der deployes (docker build, eller fx Netlifys deploy-preview-status)."
+        type: boolean
+        default: false
       checks-timeout-minutes:
         type: number
         default: 30
@@ -207,6 +211,7 @@ jobs:
           MERGE_METHOD: ${{ inputs.merge-method }}
           ALLOW_FIX: ${{ inputs.allow-fix }}
           WAIT_CHECKS: ${{ inputs.wait-for-checks }}
+          RUNTIME_VIA_CHECKS: ${{ inputs.runtime-via-checks && inputs.wait-for-checks }}
           CHECKS_TIMEOUT: ${{ inputs.checks-timeout-minutes }}
           POST_MERGE_WF: ${{ inputs.post-merge-workflow }}
           RUN_ID: ${{ github.run_id }}
@@ -226,7 +231,8 @@ jobs:
             gate="Database-major (label db-major) kræver altid manuel godkendelse."; decision=breaking
           fi
           # Gate 1a: runtime-skift (Python/Node minor+major) kræver en build på main — aldrig blind auto-merge
-          if grep -qx 'runtime' /tmp/labels.txt && [[ "$decision" != "breaking" ]]; then
+          # Med runtime-via-checks klares det af Gate 5: PR-CI bygger imaget, rødt build → breaking.
+          if grep -qx 'runtime' /tmp/labels.txt && [[ "$decision" != "breaking" && "$RUNTIME_VIA_CHECKS" != "true" ]]; then
             gate="Runtime-skift (label runtime): native wheels/moduler kan mangle til den nye version, og imaget bygges først efter merge. Merge selv, når du har tjekket at buildet går igennem."; decision=breaking
           fi
 
@@ -282,6 +288,11 @@ jobs:
                 --jq "[.check_runs[] | select((.details_url // \"\") | contains(\"/runs/$RUN_ID/\") | not)]")"
               pending="$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")"
               failed="$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success","skipped","neutral") | not)) | .name] | join(", ")' <<<"$runs")"
+              # Commit statuses tæller med (fx Netlifys deploy-preview), undtagen Renovates egne.
+              sts="$(gh api "repos/$REPO/commits/$HEAD_SHA/status" --jq '[.statuses[] | select(.context | startswith("renovate/") | not)]')"
+              pending=$(( pending + $(jq '[.[] | select(.state == "pending")] | length' <<<"$sts") ))
+              sfail="$(jq -r '[.[] | select(.state == "failure" or .state == "error") | .context] | join(", ")' <<<"$sts")"
+              failed="${failed}${failed:+${sfail:+, }}${sfail}"
               if [[ -n "$failed" ]]; then gate="Checks fejlede: $failed"; decision=breaking; break; fi
               if [[ "$pending" == "0" ]]; then echo "Alle checks grønne"; break; fi
               if (( $(date +%s) > deadline )); then gate="Checks blev ikke færdige inden for $CHECKS_TIMEOUT min."; decision=breaking; break; fi
