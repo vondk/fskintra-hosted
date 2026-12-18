@@ -28,7 +28,7 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - uses: superfly/flyctl-actions/setup-flyctl@dfdfedc86b296f5e5384f755a18bf400409a15d0 # v1.4
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
         if: env.FLY_API_TOKEN != ''
       - name: Deploy (én maskine)
         if: env.FLY_API_TOKEN != ''
