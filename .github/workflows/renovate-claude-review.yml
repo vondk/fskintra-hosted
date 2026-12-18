@@ -320,7 +320,6 @@ jobs:
 
           if [[ "$decision" == "breaking" ]]; then
             gh pr edit "$PR" --add-label breaking --add-assignee "$REVIEWER" || true
-            gh api -X POST "repos/${{ github.repository }}/pulls/$PR/requested_reviewers" -f "reviewers[]=$REVIEWER" >/dev/null || true
           fi
 
           case "$decision" in
