@@ -9,7 +9,7 @@
   ],
   "timezone": "Europe/Copenhagen",
   "schedule": [
-    "before 9am"
+    "at any time"
   ],
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
