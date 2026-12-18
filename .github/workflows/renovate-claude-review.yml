@@ -314,7 +314,17 @@ jobs:
                   || gate="Merget, men $POST_MERGE_WF kunne ikke startes — kør den manuelt."
               fi
             else
-              gate="Merge fejlede (konflikt, branch protection, eller PR'en rører .github/workflows uden app-token)."; decision=breaking
+              # Konflikt med en søster-PR (fx flere actions-bumps i samme workflow-fil) er ikke breaking:
+              # Renovate rebaser konfliktende PR'er selv, og synchronize starter et nyt review.
+              mergeable=UNKNOWN
+              for _ in 1 2 3 4 5; do
+                mergeable="$(gh pr view "$PR" --json mergeable -q .mergeable)"; [[ "$mergeable" != "UNKNOWN" ]] && break; sleep 5
+              done
+              if [[ "$mergeable" == "CONFLICTING" ]]; then
+                decision=conflict
+              else
+                gate="Merge fejlede (branch protection, eller PR'en rører .github/workflows uden app-token)."; decision=breaking
+              fi
             fi
           fi
 
@@ -326,6 +336,7 @@ jobs:
             merge) head="✅ **Ingen betydning for setuppet — merget automatisk.**";;
             fix) head="🔧 **Tilpasset og merget automatisk.**";;
             breaking) head="⚠️ **Kræver din godkendelse (@$REVIEWER).**";;
+            conflict) head="⏳ **Godkendt, men i konflikt med en anden opdatering.** Renovate rebaser den ved næste kørsel, og så vurderes og merges den igen.";;
           esac
           {
             echo "<!-- claude-renovate-review -->"
